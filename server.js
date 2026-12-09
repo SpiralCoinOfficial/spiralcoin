@@ -48,6 +48,33 @@ app.get('/api/token', async (req, res) => {
     }
 });
 
+async function rpc(method, params) {
+    const r = await fetch(ARBITRUM_RPC, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        signal: AbortSignal.timeout(10000)
+    });
+    const j = await r.json();
+    if (j.error || !j.result) throw new Error(j.error?.message || 'empty RPC result');
+    return j.result;
+}
+const toAddress = word => '0x' + word.slice(-40);
+const IMPL_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
+
+app.get('/api/token-info', async (req, res) => {
+    try {
+        const [impl, owner] = await Promise.all([
+            rpc('eth_getStorageAt', [TOKEN_ADDRESS, IMPL_SLOT, 'latest']),
+            ethCall('0x8da5cb5b').catch(() => null)
+        ]);
+        const implementation = /[1-9a-f]/i.test(impl.slice(2)) ? toAddress(impl) : null;
+        res.json({ token: TOKEN_ADDRESS, implementation, owner: owner ? toAddress(owner) : null, explorer: 'https://arbiscan.io/address/' });
+    } catch (err) {
+        res.status(502).json({ error: 'Could not read token info from Arbitrum.' });
+    }
+});
+
 app.get('/api/balance/:address', async (req, res) => {
     const addr = req.params.address;
     if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) return res.status(400).json({ error: 'Invalid address.' });

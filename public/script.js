@@ -73,3 +73,16 @@ async function lookupBalance() {
 }
 document.getElementById("lookupButton").addEventListener("click", lookupBalance);
 fetchSupply();
+
+async function fetchTokenInfo() {
+    try {
+        const res = await fetch(`${API_BASE}/token-info`);
+        const d = await res.json();
+        if (!res.ok) return;
+        for (const [id, addr] of [["tiToken", d.token], ["tiImpl", d.implementation], ["tiOwner", d.owner]]) {
+            const el = document.getElementById(id);
+            if (addr) { el.innerText = addr; el.href = d.explorer + addr; } else { el.innerText = "n/a"; }
+        }
+    } catch {}
+}
+fetchTokenInfo();
