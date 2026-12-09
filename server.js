@@ -16,6 +16,50 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
+const TOKEN_ADDRESS = process.env.TOKEN_ADDRESS || '0x8e45cc9F480257a1477976848d41A6A9Fb2cf27C';
+const ARBITRUM_RPC = process.env.ARBITRUM_RPC || 'https://arb1.arbitrum.io/rpc';
+
+async function ethCall(data) {
+    const r = await fetch(ARBITRUM_RPC, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: TOKEN_ADDRESS, data }, 'latest'] }),
+        signal: AbortSignal.timeout(10000)
+    });
+    const j = await r.json();
+    if (j.error || !j.result) throw new Error(j.error?.message || 'empty RPC result');
+    return j.result;
+}
+
+function formatUnits(raw, decimals) {
+    const s = raw.toString().padStart(decimals + 1, '0');
+    const whole = s.slice(0, s.length - decimals);
+    const frac = s.slice(s.length - decimals).replace(/0+$/, '');
+    return frac ? `${whole}.${frac}` : whole;
+}
+
+app.get('/api/token', async (req, res) => {
+    try {
+        const decimals = Number(BigInt(await ethCall('0x313ce567')));
+        const supply = BigInt(await ethCall('0x18160ddd'));
+        res.json({ address: TOKEN_ADDRESS, symbol: 'SPLC', network: 'Arbitrum One', decimals, totalSupply: formatUnits(supply, decimals) });
+    } catch (err) {
+        res.status(502).json({ error: 'Could not read token from Arbitrum.' });
+    }
+});
+
+app.get('/api/balance/:address', async (req, res) => {
+    const addr = req.params.address;
+    if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) return res.status(400).json({ error: 'Invalid address.' });
+    try {
+        const decimals = Number(BigInt(await ethCall('0x313ce567')));
+        const bal = BigInt(await ethCall('0x70a08231' + addr.slice(2).toLowerCase().padStart(64, '0')));
+        res.json({ address: addr, balance: formatUnits(bal, decimals) });
+    } catch (err) {
+        res.status(502).json({ error: 'Could not read balance from Arbitrum.' });
+    }
+});
+
 let walletBalance = 1000;
 let splcData = { price: 1.25, marketCap: 1250000 };
 

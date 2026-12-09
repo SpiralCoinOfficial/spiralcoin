@@ -51,3 +51,25 @@ setInterval(fetchWallet, 5000);
 setInterval(fetchMarket, 5000);
 fetchWallet();
 fetchMarket();
+
+// --- On-chain token data (Arbitrum) ---
+const fmt = v => Number(v).toLocaleString('en-US', { maximumFractionDigits: 18 });
+async function fetchSupply() {
+    try {
+        const res = await fetch(`${API_BASE}/token`);
+        const data = await res.json();
+        document.getElementById("totalSupply").innerText = res.ok ? fmt(data.totalSupply) : "unavailable";
+    } catch { document.getElementById("totalSupply").innerText = "unavailable"; }
+}
+async function lookupBalance() {
+    const addr = document.getElementById("lookupAddress").value.trim();
+    const out = document.getElementById("onchainBalance");
+    out.innerText = "...";
+    try {
+        const res = await fetch(`${API_BASE}/balance/${encodeURIComponent(addr)}`);
+        const data = await res.json();
+        out.innerText = res.ok ? fmt(data.balance) : data.error;
+    } catch { out.innerText = "unavailable"; }
+}
+document.getElementById("lookupButton").addEventListener("click", lookupBalance);
+fetchSupply();

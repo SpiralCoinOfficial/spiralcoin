@@ -81,7 +81,14 @@
             <div class="trading-card">
                 <div class="wallet-display">
                     <div>
-                        <h3>Wallet Balance</h3>
+                        <h3>Total Supply (Arbitrum)</h3>
+                        <div class="balance-val"><span id="totalSupply">...</span> SPLC</div>
+                        <div class="input-group" style="margin:12px 0">
+                            <input type="text" id="lookupAddress" placeholder="Wallet address 0x...">
+                            <button class="btn-action btn-buy" id="lookupButton">Check balance</button>
+                        </div>
+                        <div class="balance-val"><span id="onchainBalance">-</span> SPLC</div>
+                        <h3 style="margin-top:16px">Demo Balance (not on-chain)</h3>
                         <div class="balance-val"><span id="walletBalance">1000</span> SPLC</div>
                     </div>
                 </div>
