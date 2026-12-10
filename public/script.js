@@ -53,7 +53,11 @@ fetchWallet();
 fetchMarket();
 
 // --- On-chain token data (Arbitrum) ---
-const fmt = v => Number(v).toLocaleString('en-US', { maximumFractionDigits: 18 });
+// Format the exact decimal string; converting to Number would lose precision on large balances.
+const fmt = v => {
+    const [whole, frac] = String(v).split('.');
+    return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (frac ? '.' + frac : '');
+};
 async function fetchSupply() {
     try {
         const res = await fetch(`${API_BASE}/token`);
@@ -61,15 +65,18 @@ async function fetchSupply() {
         document.getElementById("totalSupply").innerText = res.ok ? fmt(data.totalSupply) : "unavailable";
     } catch { document.getElementById("totalSupply").innerText = "unavailable"; }
 }
+let lookupSeq = 0;
 async function lookupBalance() {
+    const seq = ++lookupSeq;
     const addr = document.getElementById("lookupAddress").value.trim();
     const out = document.getElementById("onchainBalance");
     out.innerText = "...";
     try {
         const res = await fetch(`${API_BASE}/balance/${encodeURIComponent(addr)}`);
         const data = await res.json();
+        if (seq !== lookupSeq) return; // a newer lookup superseded this one
         out.innerText = res.ok ? fmt(data.balance) : data.error;
-    } catch { out.innerText = "unavailable"; }
+    } catch { if (seq === lookupSeq) out.innerText = "unavailable"; }
 }
 document.getElementById("lookupButton").addEventListener("click", lookupBalance);
 fetchSupply();
@@ -81,7 +88,8 @@ async function fetchTokenInfo() {
         if (!res.ok) return;
         for (const [id, addr] of [["tiToken", d.token], ["tiImpl", d.implementation], ["tiOwner", d.owner]]) {
             const el = document.getElementById(id);
-            if (addr) { el.innerText = addr; el.href = d.explorer + addr; } else { el.innerText = "n/a"; }
+            if (addr) { el.innerText = addr; el.href = d.explorer + addr; }
+            else { el.innerText = (id === "tiOwner" && d.ownerStatus === "none") ? "none (no owner function)" : "n/a"; }
         }
     } catch {}
 }
