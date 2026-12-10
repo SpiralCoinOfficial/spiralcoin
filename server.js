@@ -31,16 +31,25 @@ app.get('/api/market', (req, res) => {
     });
 });
 
+function parseAmount(value) {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 && n <= 1e9 ? n : null;
+}
+
 app.post('/api/buy', (req, res) => {
-    const { amount } = req.body;
-    const parsedAmount = parseFloat(amount) || 0;
+    const parsedAmount = parseAmount(req.body?.amount);
+    if (parsedAmount === null) {
+        return res.status(400).json({ success: false, message: 'Enter a positive amount.' });
+    }
     walletBalance += parsedAmount;
     res.json({ success: true, message: `Successfully bought ${parsedAmount} SPLC!` });
 });
 
 app.post('/api/sell', (req, res) => {
-    const { amount } = req.body;
-    const parsedAmount = parseFloat(amount) || 0;
+    const parsedAmount = parseAmount(req.body?.amount);
+    if (parsedAmount === null) {
+        return res.status(400).json({ success: false, message: 'Enter a positive amount.' });
+    }
     if (walletBalance >= parsedAmount) {
         walletBalance -= parsedAmount;
         res.json({ success: true, message: `Successfully sold ${parsedAmount} SPLC!` });
@@ -54,6 +63,6 @@ app.post('/api/mine', (req, res) => {
     res.json({ success: true, message: 'Mined 10 SPLC successfully!' });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
     console.log(`SpiralCoin server running at http://localhost:${PORT}`);
 });
